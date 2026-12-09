@@ -48,6 +48,8 @@ class FocusSession(Base):
     started_at: Mapped[datetime]
     ended_at: Mapped[datetime | None]
     paused_ms: Mapped[int] = mapped_column(default=0)
+    # When the current pause began; None while the timer is not paused.
+    paused_at: Mapped[datetime | None]
 
     task: Mapped[Task] = relationship(back_populates="sessions")
     breaks: Mapped[list[Break]] = relationship(

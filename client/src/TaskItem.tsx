@@ -5,12 +5,14 @@ import type { Task, TaskChanges } from './api'
 
 type Props = {
   task: Task
+  canStart: boolean
+  onStart: (id: number) => void
   onSave: (id: number, changes: TaskChanges) => Promise<boolean>
   onDelete: (id: number) => void
 }
 
 // One row of the task list. It shows the task, or an edit form while editing.
-function TaskItem({ task, onSave, onDelete }: Props) {
+function TaskItem({ task, canStart, onStart, onSave, onDelete }: Props) {
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState(task.title)
   const [estimate, setEstimate] = useState(String(task.estimate_min))
@@ -71,7 +73,13 @@ function TaskItem({ task, onSave, onDelete }: Props) {
         />
         <span className="task-title">{task.title}</span>
       </label>
+      {task.status === 'IN_PROGRESS' && <span className="badge">In progress</span>}
       <span className="muted">{task.estimate_min} min</span>
+      {!done && canStart && (
+        <button type="button" className="link" onClick={() => onStart(task.id)}>
+          Start
+        </button>
+      )}
       <button type="button" className="link" onClick={startEditing}>
         Edit
       </button>

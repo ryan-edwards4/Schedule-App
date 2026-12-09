@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.routers import tasks
+from app.routers import sessions, tasks
 
 app = FastAPI(title="Schedule App API")
 
@@ -14,6 +14,7 @@ app.add_middleware(
 )
 
 app.include_router(tasks.router)
+app.include_router(sessions.router)
 
 
 @app.get("/health")

@@ -1,24 +1,66 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 
-import { createTask, deleteTask, listTasks, updateTask } from './api'
-import type { Task, TaskChanges } from './api'
+import {
+  createTask,
+  deleteTask,
+  getActiveSession,
+  listTasks,
+  sessionAction,
+  startSession,
+  updateTask,
+} from './api'
+import type { Session, SessionAction, Task, TaskChanges } from './api'
+import FocusTimer from './FocusTimer'
 import TaskItem from './TaskItem'
+
+// A session snapshot plus the moment it arrived, so the timer can add the
+// time that has passed since then.
+type SessionSnapshot = { session: Session; receivedAt: number }
 
 function App() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  const [snapshot, setSnapshot] = useState<SessionSnapshot | null>(null)
+  const [busy, setBusy] = useState(false)
+
   const [title, setTitle] = useState('')
   const [estimate, setEstimate] = useState('30')
 
-  // Load the task list once, when the page first appears.
+  function showSession(session: Session | null) {
+    setSnapshot(
+      session && session.state !== 'finished'
+        ? { session, receivedAt: performance.now() }
+        : null,
+    )
+  }
+
+  // Load the tasks and any running session once, when the page first appears.
+  // This is what makes the timer survive a page reload.
   useEffect(() => {
-    listTasks()
-      .then(setTasks)
+    Promise.all([listTasks(), getActiveSession()])
+      .then(([loadedTasks, session]) => {
+        setTasks(loadedTasks)
+        showSession(session)
+      })
       .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false))
+  }, [])
+
+  // When you come back to this tab, ask the server again in case the session
+  // changed somewhere else (another tab or device).
+  useEffect(() => {
+    function refresh() {
+      if (document.visibilityState === 'visible') {
+        getActiveSession()
+          .then(showSession)
+          .catch(() => {})
+      }
+    }
+    document.addEventListener('visibilitychange', refresh)
+    return () => document.removeEventListener('visibilitychange', refresh)
   }, [])
 
   // Runs an API call, shows its error message if it fails, and reports success.
@@ -46,6 +88,10 @@ function App() {
     return run(async () => {
       const updated = await updateTask(id, changes)
       setTasks((current) => current.map((task) => (task.id === id ? updated : task)))
+      // A new estimate changes the time left, so get a fresh timer snapshot.
+      if (snapshot?.session.task_id === id) {
+        showSession(await getActiveSession())
+      }
     })
   }
 
@@ -53,7 +99,38 @@ function App() {
     run(async () => {
       await deleteTask(id)
       setTasks((current) => current.filter((task) => task.id !== id))
+      // Deleting a task also deletes its sessions on the server.
+      if (snapshot?.session.task_id === id) {
+        setSnapshot(null)
+      }
     })
+  }
+
+  // Starting or finishing a session changes the task's status, so reload the list.
+  async function handleStart(taskId: number) {
+    const started = await run(async () => {
+      showSession(await startSession(taskId))
+      setTasks(await listTasks())
+    })
+    // If another session was already running (started in another tab, say),
+    // show that one instead.
+    if (!started) {
+      getActiveSession()
+        .then(showSession)
+        .catch(() => {})
+    }
+  }
+
+  async function handleSessionAction(action: SessionAction) {
+    if (!snapshot) return
+    setBusy(true)
+    await run(async () => {
+      showSession(await sessionAction(snapshot.session.id, action))
+      if (action === 'finish') {
+        setTasks(await listTasks())
+      }
+    })
+    setBusy(false)
   }
 
   const totalMinutes = tasks
@@ -86,6 +163,15 @@ function App() {
         <button type="submit">Add</button>
       </form>
 
+      {snapshot && (
+        <FocusTimer
+          session={snapshot.session}
+          receivedAt={snapshot.receivedAt}
+          busy={busy}
+          onAction={handleSessionAction}
+        />
+      )}
+
       {error && (
         <p className="error" role="alert">
           {error}
@@ -103,7 +189,14 @@ function App() {
         <>
           <ul className="task-list">
             {tasks.map((task) => (
-              <TaskItem key={task.id} task={task} onSave={handleSave} onDelete={handleDelete} />
+              <TaskItem
+                key={task.id}
+                task={task}
+                canStart={snapshot === null}
+                onStart={handleStart}
+                onSave={handleSave}
+                onDelete={handleDelete}
+              />
             ))}
           </ul>
           <p className="muted">{totalMinutes} min left to do</p>

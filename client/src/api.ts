@@ -77,3 +77,42 @@ export function updateTask(id: number, changes: TaskChanges): Promise<Task> {
 export function deleteTask(id: number): Promise<void> {
   return request<void>(`/tasks/${id}`, { method: 'DELETE' })
 }
+
+// ---- Focus sessions ----
+
+export type SessionState = 'running' | 'paused' | 'on_break' | 'finished'
+
+// Matches SessionRead in server/app/schemas.py. Times are milliseconds.
+export type Session = {
+  id: number
+  task_id: number
+  task_title: string
+  estimate_min: number
+  started_at: string
+  ended_at: string | null
+  paused_at: string | null
+  state: SessionState
+  remaining_ms: number
+  breaks_total: number
+  breaks_used: number
+  breaks_left: number
+  current_break_started_at: string | null
+  break_remaining_ms: number | null
+  now: string
+}
+
+// The server answers `null` when no session is running.
+export function getActiveSession(): Promise<Session | null> {
+  return request<Session | null>('/sessions/active')
+}
+
+export function startSession(taskId: number): Promise<Session> {
+  return request<Session>(`/tasks/${taskId}/sessions`, { method: 'POST' })
+}
+
+// Every other session action is a POST with no body to /sessions/{id}/<action>.
+export type SessionAction = 'pause' | 'resume' | 'breaks' | 'breaks/end' | 'finish'
+
+export function sessionAction(sessionId: number, action: SessionAction): Promise<Session> {
+  return request<Session>(`/sessions/${sessionId}/${action}`, { method: 'POST' })
+}

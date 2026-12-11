@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -84,3 +84,13 @@ class SessionRead(BaseModel):
             ),
             now=now,
         )
+
+
+class DayStats(BaseModel):
+    """One day of "where did my time go?". Times are milliseconds."""
+
+    date: date
+    estimated_min: int
+    focused_ms: int
+    break_ms: int
+    tasks_finished: int

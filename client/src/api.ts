@@ -12,6 +12,7 @@ export type Task = {
   estimate_min: number
   status: TaskStatus
   created_at: string
+  completed_at: string | null
 }
 
 export type NewTask = {
@@ -115,4 +116,25 @@ export type SessionAction = 'pause' | 'resume' | 'breaks' | 'breaks/end' | 'fini
 
 export function sessionAction(sessionId: number, action: SessionAction): Promise<Session> {
   return request<Session>(`/sessions/${sessionId}/${action}`, { method: 'POST' })
+}
+
+// ---- Time log ----
+
+// Matches DayStats in server/app/schemas.py. `date` is the user's local day
+// ("2026-12-11"); times are milliseconds.
+export type DayStats = {
+  date: string
+  estimated_min: number
+  focused_ms: number
+  break_ms: number
+  tasks_finished: number
+}
+
+// The browser's own time zone, e.g. "America/New_York", so the server can cut
+// days at your midnight instead of UTC's.
+export const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+
+export function getDailyStats(days = 7, tz = browserTimeZone): Promise<DayStats[]> {
+  const params = new URLSearchParams({ days: String(days), tz })
+  return request<DayStats[]>(`/stats/daily?${params}`)
 }

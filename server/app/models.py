@@ -34,10 +34,20 @@ class Task(Base):
     estimate_min: Mapped[int]
     status: Mapped[TaskStatus] = mapped_column(default=TaskStatus.TODO)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # When the task was marked DONE; None while it isn't done.
+    completed_at: Mapped[datetime | None]
 
     sessions: Mapped[list[FocusSession]] = relationship(
         back_populates="task", cascade="all, delete-orphan"
     )
+
+    def set_status(self, status: TaskStatus, now: datetime) -> None:
+        """Change the status and keep completed_at in step with it."""
+        if status == TaskStatus.DONE and self.status != TaskStatus.DONE:
+            self.completed_at = now
+        elif status != TaskStatus.DONE:
+            self.completed_at = None
+        self.status = status
 
 
 class FocusSession(Base):

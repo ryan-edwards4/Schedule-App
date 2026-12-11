@@ -26,6 +26,7 @@ class TaskRead(BaseModel):
     estimate_min: int
     status: TaskStatus
     created_at: datetime
+    completed_at: datetime | None
 
 
 class SessionRead(BaseModel):

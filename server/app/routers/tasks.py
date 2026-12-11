@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import timer
 from app.db import get_db
 from app.models import Task
 from app.schemas import TaskCreate, TaskRead, TaskUpdate
@@ -39,6 +40,10 @@ def create_task(data: TaskCreate, db: DbSession) -> Task:
 def update_task(task_id: int, data: TaskUpdate, db: DbSession) -> Task:
     task = get_task_or_404(task_id, db)
     changes = data.model_dump(exclude_unset=True, exclude_none=True)
+    # Status goes through set_status so completed_at stays correct.
+    new_status = changes.pop("status", None)
+    if new_status is not None:
+        task.set_status(new_status, timer.utcnow())
     for field, value in changes.items():
         setattr(task, field, value)
     db.commit()

@@ -58,3 +58,23 @@ def test_delete_task(client):
 
 def test_delete_missing_task_returns_404(client):
     assert client.delete("/tasks/999999").status_code == 404
+
+
+def test_marking_done_sets_completed_at_and_undoing_clears_it(client):
+    task_id = create_task(client).json()["id"]
+    assert create_task(client).json()["completed_at"] is None
+
+    done = client.patch(f"/tasks/{task_id}", json={"status": "DONE"}).json()
+    assert done["completed_at"] is not None
+
+    undone = client.patch(f"/tasks/{task_id}", json={"status": "TODO"}).json()
+    assert undone["completed_at"] is None
+
+
+def test_editing_a_done_task_keeps_its_completed_at(client):
+    task_id = create_task(client).json()["id"]
+    first = client.patch(f"/tasks/{task_id}", json={"status": "DONE"}).json()["completed_at"]
+
+    again = client.patch(f"/tasks/{task_id}", json={"status": "DONE", "title": "Renamed"})
+
+    assert again.json()["completed_at"] == first

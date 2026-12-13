@@ -13,6 +13,7 @@ import {
 import type { Session, SessionAction, Task, TaskChanges } from './api'
 import FocusTimer from './FocusTimer'
 import TaskItem from './TaskItem'
+import TimeLog from './TimeLog'
 
 // A session snapshot plus the moment it arrived, so the timer can add the
 // time that has passed since then.
@@ -25,6 +26,8 @@ function App() {
 
   const [snapshot, setSnapshot] = useState<SessionSnapshot | null>(null)
   const [busy, setBusy] = useState(false)
+  // Bumped after every successful change, so the time log knows to reload.
+  const [statsKey, setStatsKey] = useState(0)
 
   const [title, setTitle] = useState('')
   const [estimate, setEstimate] = useState('30')
@@ -68,6 +71,7 @@ function App() {
     setError(null)
     try {
       await action()
+      setStatsKey((key) => key + 1)
       return true
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong')
@@ -202,6 +206,8 @@ function App() {
           <p className="muted">{totalMinutes} min left to do</p>
         </>
       )}
+
+      {!loading && <TimeLog refreshKey={statsKey} live={snapshot !== null} />}
     </main>
   )
 }

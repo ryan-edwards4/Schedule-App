@@ -60,7 +60,7 @@ def start_session(task_id: int, db: DbSession) -> SessionRead:
         raise conflict("Another focus session is already running")
 
     session = FocusSession(task=task, started_at=timer.utcnow())
-    task.status = TaskStatus.IN_PROGRESS
+    task.set_status(TaskStatus.IN_PROGRESS, session.started_at)
     db.add(session)
     return save_and_read(session, db)
 
@@ -134,5 +134,5 @@ def finish_session(session_id: int, db: DbSession) -> SessionRead:
         current_break.ended_at = now
 
     session.ended_at = now
-    session.task.status = TaskStatus.DONE
+    session.task.set_status(TaskStatus.DONE, now)
     return save_and_read(session, db)
